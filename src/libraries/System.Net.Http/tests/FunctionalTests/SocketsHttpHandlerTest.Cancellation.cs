@@ -292,6 +292,7 @@ namespace System.Net.Http.Functional.Tests
                     cancellationSource.Cancel();
 
                     await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sendTask).WaitAsync(TestHelper.PassingTestTimeout);
+                    allowServerToFinish.SetResult();
                 }
             },
             async server =>
@@ -304,7 +305,6 @@ namespace System.Net.Http.Functional.Tests
                 });
             });
 
-            allowServerToFinish.SetResult();
         }
 
         [OuterLoop("Incurs significant delay")]
