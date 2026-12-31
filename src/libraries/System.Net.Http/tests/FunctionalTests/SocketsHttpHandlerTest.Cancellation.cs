@@ -270,6 +270,43 @@ namespace System.Net.Http.Functional.Tests
             Assert.True(seenRequest3);
         }
 
+        [Fact]
+        public async Task Expect100Continue_CancellationTokenCancelsWaitingForContinue()
+        {
+            var requestHeadersReceived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var allowServerToFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            await LoopbackServerFactory.CreateClientAndServerAsync(async uri =>
+            {
+                using (var handler = CreateHttpClientHandler())
+                using (var invoker = new HttpMessageInvoker(handler))
+                using (var cancellationSource = new CancellationTokenSource())
+                using (var request = new HttpRequestMessage(HttpMethod.Post, uri) { Content = new ByteArrayContent(new byte[] { 1 }), Version = UseVersion })
+                {
+                    GetUnderlyingSocketsHttpHandler(handler).Expect100ContinueTimeout = Timeout.InfiniteTimeSpan;
+                    request.Headers.ExpectContinue = true;
+
+                    Task<HttpResponseMessage> sendTask = invoker.SendAsync(TestAsync, request, cancellationSource.Token);
+
+                    await requestHeadersReceived.Task.WaitAsync(TestHelper.PassingTestTimeout);
+                    cancellationSource.Cancel();
+
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sendTask).WaitAsync(TestHelper.PassingTestTimeout);
+                }
+            },
+            async server =>
+            {
+                await server.AcceptConnectionAsync(async connection =>
+                {
+                    await connection.ReadRequestDataAsync(readBody: false);
+                    requestHeadersReceived.SetResult();
+                    await allowServerToFinish.Task.WaitAsync(TestHelper.PassingTestTimeout);
+                });
+            });
+
+            allowServerToFinish.SetResult();
+        }
+
         [OuterLoop("Incurs significant delay")]
         [Fact]
         public async Task Expect100Continue_WaitsExpectedPeriodOfTimeBeforeSendingContent()
