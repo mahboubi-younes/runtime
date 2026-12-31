@@ -461,7 +461,7 @@ namespace System.Net.Http
                                 this, _connection.Pool.Settings._expect100ContinueTimeout, Timeout.InfiniteTimeSpan);
                         }
 
-                        if (!await _expect100ContinueCompletionSource.Task.ConfigureAwait(false))
+                        if (!await _expect100ContinueCompletionSource.Task.WaitAsync(cancellationToken).ConfigureAwait(false))
                         {
                             // We received an error response code, so the body should not be sent.
                             return;
