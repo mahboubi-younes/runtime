@@ -38,7 +38,8 @@ namespace System.Net.Http.Functional.Tests
 
         public CertificateSetup()
         {
-            _pkiHolder = Configuration.Certificates.GenerateCertificates("localhost", nameof(HttpClientHandlerTestBase), longChain: true);
+            // The security tests in this fixture explicitly disable revocation checks; no responder is needed.
+            _pkiHolder = Configuration.Certificates.GenerateCertificates("localhost", nameof(HttpClientHandlerTestBase), longChain: true, offline: true);
         }
 
         public SslStreamCertificateContext CreateSslStreamCertificateContext() => _pkiHolder.CreateSslStreamCertificateContext();
